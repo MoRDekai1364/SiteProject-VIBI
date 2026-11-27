@@ -1,0 +1,500 @@
+
+{% extends 'base.html' %}
+{% load static %}
+
+{% block content %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ product.title }} - Product Details</title> {# <-- Dynamic title #}
+    {# Link to the CSS file using Django's static tag #}
+    <link rel="stylesheet" href="{% static 'styleProduct_Ivan.css' %}">
+    {# Keep this link to your CSS file for styling #}
+
+    {# Link to Font Awesome for icons (optional, you can use SVGs too) #}
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+
+</head>
+<body>
+
+
+    {# Include the CSRF token for AJAX requests #}
+    {% csrf_token %}
+
+    <div class="product-detail-container"> {# Using the new container #}
+
+        <div class="product-detail-header"> {# Using new header class #}
+             <h1>{{ product.title }}</h1> {# Dynamic Title #}
+
+             {# Assuming the date below the title is the created_at date #}
+             {% if product.created_at %}
+               {# CORRECTED: Wrap the date filter output within the <time> tag #}
+               <p class="product-date"><time datetime="{{ product.created_at|date:'Y-m-d' }}">{{ product.created_at|date:"Y-m-d H:i:s" }}</time></p> {# Display creation date #}
+             {% endif %}
+        </div>
+
+        {# Main layout wrapper - Flex container on large screens #}
+        <div class="page-layout-container section-padding"> {# Apply padding here for the main content area #}
+
+            {# Main content area - Contains Image and the Info/Author Group #}
+            <div class="main-content-area">
+
+                <div class="product-image-block"> 
+                    <img src="{{ product.image.url }}" alt="{{ product.title }} Cover Image">
+                    
+                   
+                </div>
+
+                 {# Groups Product Info and Author Info together for layout #}
+                <div class="info-author-group"> {# Container for About Book and Author #}
+                     <div class="product-info-block"> {# Container for About Book, Description, Metadata, Price, Buy #}
+                         <h2>About the Book</h2>
+
+                          {# Rating Stars Display and Clickable Area #}
+                          {# Add data-product-id for JS #}
+                          <div class="product-rating" data-product-id="{{ product.id }}"> {# MODIFIED: Add data-product-id #}
+                               {% if product.average_rating is not None %} {# Check average_rating exists #}
+                                   {% for i in "12345"|make_list %} {# Loop 5 times #}
+                                       {# Use data-rating for JS #}
+                                       <span class="star" data-rating="{{ forloop.counter }}"> {# NEW SPAN FOR CLICKABLE STAR #}
+                                            {% if product.average_rating|default:0 >= forloop.counter %} {# Use default:0 in case average_rating is None initially #}
+                                                <i class="fas fa-star rated"></i> {# Filled star #}
+                                            {% elif product.average_rating|default:0 >= forloop.counter|add:'-0.5' %} {# Use default:0 #}
+                                                <i class="fas fa-star-half-alt rated"></i> {# Half star #}
+                                            {% else %}
+                                                <i class="far fa-star"></i> {# Empty star #}
+                                            {% endif %}
+                                        </span>
+                                   {% endfor %}
+                                     {# Display average rating and total ratings #}
+                                     {# Only show rating text if there are ratings or if average_rating is calculated (can be 0) #}
+                                   {# Use default:0 for checks involving numbers #}
+                                   {% if product.total_ratings|default:0 > 0 or product.average_rating is not None %} {# Check if total_ratings > 0 OR average_rating exists #}
+                                     <span class="rating-text">({{ product.average_rating|default:0|floatformat:1 }}/5, {{ product.total_ratings|default:0 }} rating{% if product.total_ratings|default:0 != 1 %}s{% endif %})</span> {# Pluralize rating #}
+                                   {% else %}
+                                      <span class="rating-text">No ratings yet.</span>
+                                {% endif %}
+                               {% endif %} {# End check average_rating exists #}
+                          </div>
+
+
+                         {# Display the motto if it exists #}
+                          {% if product.motto %}
+                            <p class="product-motto">{{ product.motto }}</p> {# <-- Dynamic Motto #}
+                         {% endif %}
+
+                          <div class="product-description"> {# Container for description and read more #}
+                               {# Display truncated description #}
+                               {# Check if description exists and is longer than the truncated length #}
+                              {% if product.detail %}
+                               <div class="short-description">
+                                   <p>{{ product.detail|truncatechars:400 }}</p> {# Increased truncate length #}
+                               </div>
+                               {# Display full description with line breaks #}
+                               <div class="full-description hidden">
+                                  <p>{{ product.detail|linebreaksbr }}</p>
+                               </div>
+                               {# Only show Read More if description is longer than short #}
+                               {% if product.detail|length > 400 %} {# Updated length check #}
+                                   <button class="read-more-btn book-read-more">Read More <span class="arrow-down">▼</span></button>
+                               {% endif %}
+                              {% else %}
+                                   <p>No description available.</p>
+                              {% endif %}
+                          </div>
+
+
+                       <div class="product-metadata"> {# Container for metadata (Author, Publisher, Pages) #}
+                               {# Display product metadata #}
+                               {% if product.author %}
+                                   <p><strong>Автор:</strong> {{ product.author }}</p> {# <-- Dynamic Author #}
+                               {% endif %}
+                               {% if product.publisher %}
+                                    <p><strong>Издателство:</strong> {{ product.publisher }}</p> {# <-- Dynamic Publisher #}
+                               {% endif %}
+                                {% if product.pages %}
+                                     <p><strong>Страници:</strong> {{ product.pages }}</p> {# <-- Dynamic Pages #}
+                                {% endif %}
+                          </div>
+
+                            <div class="product-price-buy"> {# Container for price and buy button and Favorites #}
+                               {# Display product price #}
+                               <p class="product-price">{{ product.price|floatformat:2 }} лв.</p> {# <-- Dynamic Price #}
+
+                               {# Buy Now button - Linked using Django's url tag to initiate payment #}
+                               {# Corrected URL tag to use the namespaced URL 'main:initiate_payment' #}
+                                <a href="{% url 'initiate_payment' product.id %}" class="buy-button">Buy Now</a> 
+
+                               {# Favorites Button (Functional with JS) #}
+                       {# Add data-product-id and data-is-favorited for JS #}
+                               {# This button requires a logged-in user if the backend view is login_required #}
+                               {% if request.user.is_authenticated %} {# Only show favorite button if user is logged in #}
+                                   <button class="favorite-button" data-product-id="{{ product.id }}" data-is-favorited="{{ is_favorited|lower }}"> {# MODIFIED: Add data attributes #}
+                                       {% if is_favorited %} {# Display filled heart if favorited #}
+                                           <i class="fas fa-heart"></i> {# Filled heart icon #}
+                                       {% else %} {# Display outline heart if not favorited #}
+                                           <i class="far fa-heart"></i> {# Outline heart icon #}
+                                       {% endif %}
+                                    </button>
+                               {% else %}
+                                    {# Optional: Show a disabled button or message if not logged in #}
+                                    {# <button class="favorite-button" disabled title="Login to favorite"><i class="far fa-heart"></i></button> #}
+                               {% endif %}
+
+
+                           </div>
+
+                     </div> {# End .product-info-block #}
+
+
+                     <section class="author-info-section"> {# Author Info Section #}
+                          <h2>About the Author</h2>
+
+                          {# Author info - static placeholder or dynamic content (using product.author for now) #}
+                         <div class="short-description author-short-description">
+                               <p>{% if product.author %}{{ product.author }}{% else %}[Автор]{% endif %} is a bestselling author of epic fantasy novels.</p>
+                               {# Replace with dynamic author bio if available #}
+                         </div>
+                          <div class="full-description hidden">
+                               <p>Known for his intricate world-building and compelling characters, Roth has captivated readers worldwide.</p>
+                               <p>More detailed author bio here...</p>
+                         </div>
+                       {% comment %} Show Read More button only if there's a need to expand {% endcomment %}
+                       {% if "More detailed author bio here..."|length > 0 or product.description|length > 400 %} {# Simple check or base on dynamic bio #}
+                           <button class="read-more-btn author-read-more">Read More <span class="arrow-down">▼</span></button>
+                       {% endif %}
+                     </section>
+
+                </div> {# End .info-author-group #}
+
+            </div> {# End .main-content-area #}
+
+
+            {# Reviews sidebar - Reviews section is inside this #}
+            <div class="reviews-sidebar">
+                <section class="reviews-section"> {# Customer Reviews Section #}
+                     <h2>Customer Reviews</h2>
+                     {# Reviews section - static placeholder or loop through dynamic reviews #}
+                     {# To display actual reviews, you would fetch Rating objects related to this product #}
+                     {# and loop through them here. Example: {% for rating in product.ratings.all %} ... {% endfor %} #}
+                     <div class="review">
+                          <p class="reviewer">Sarah M.</p>
+                          <p>"A thrilling conclusion to an amazing series! I couldn't put it down."</p>
+                     </div>
+                      <div class="review">
+                          <p class="reviewer">John B.</p>
+                          <p>"Amazing book! Highly recommended."</p>
+                     </div>
+                </section>
+            </div> {# End .reviews-sidebar #}
+
+        </div> {# END .page-layout-container #}
+
+
+    </div> {# End .product-detail-container #}
+
+    {# NEW: JavaScript for Read More, Rating, and Favorites Functionality #}
+    <script>
+        // Function to get CSRF token from the page
+        function getCookie(name) {
+            let cookieValue = null;
+            if (document.cookie && document.cookie !== '') {
+                const cookies = document.cookie.split(';');
+                for (let i = 0; i < cookies.length; i++) {
+                    const cookie = cookies[i].trim();
+                    // Does this cookie string begin with the name we want?
+                    if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                        cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                        break;
+                    }
+                }
+            }
+            return cookieValue;
+        }
+        const csrftoken = getCookie('csrftoken');
+        // --- Read More Functionality ---
+        const readMoreBtns = document.querySelectorAll('.read-more-btn');
+        readMoreBtns.forEach(button => {
+            const parentSection = button.closest('.product-description, .author-info-section');
+            if (!parentSection) return;
+
+            const shortDescription = parentSection.querySelector('.short-description');
+            const fullDescription = parentSection.querySelector('.full-description');
+            const arrowDown = button.querySelector('.arrow-down');
+
+             // Ensure the button is only shown if there's actually content to expand
+             if (!shortDescription || !fullDescription || fullDescription.textContent.trim() === '' || fullDescription.classList.contains('hidden')) {
+                 // Button is not needed or already handled
+             }
+
+            button.addEventListener('click', () => {
+                 const isExpanded = fullDescription.classList.toggle('hidden');
+                 button.textContent = isExpanded ? 'Read More ' : 'Read Less ';
+
+                 if (arrowDown) {
+                      button.appendChild(arrowDown);
+                     arrowDown.style.transform = isExpanded ? 'rotate(0deg)' : 'rotate(180deg)';
+                 }
+            });
+            // Initial state check: Hide button if full description is empty or not present
+            if (!fullDescription || fullDescription.textContent.trim() === '') {
+                 button.style.display = 'none';
+            }
+        });
+
+
+        // --- Rating Functionality ---
+        const productRatingDiv = document.querySelector('.product-rating');
+        if (productRatingDiv) {
+            const productId = productRatingDiv.dataset.productId;
+            const stars = productRatingDiv.querySelectorAll('.star');
+            const ratingTextSpan = productRatingDiv.querySelector('.rating-text');
+
+            // Use the Django template tag to get the correct URL for rating
+            {% comment %} const rateUrl = "{% url 'main:rate_product' product.id %}"; {% endcomment %}
+            stars.forEach(star => {
+                star.addEventListener('click', function() {
+                    // Check if user is logged in before attempting to rate
+                    {% if request.user.is_authenticated %}
+                         const rating = this.dataset.rating; // Get the rating value from data attribute
+
+                         fetch(rateUrl, { // Use the dynamically obtained URL
+                              method: 'POST',
+                              headers: {
+                                  'Content-Type': 'application/json',
+                                  'X-CSRFToken': csrftoken
+                               },
+                              body: JSON.stringify({ 'rating': rating })
+                         })
+                         .then(response => {
+                              if (!response.ok) {
+                                   // Handle non-200 responses
+                                   if (response.status === 403) { // Forbidden (likely not logged in, despite template check)
+                                        alert('Please log in to rate this product.');
+                                   } else {
+                                        response.json().then(data => {
+                                             alert(data.message || 'Error submitting rating.');
+                                         }).catch(() => {
+                                             alert('Error submitting rating.'); // Fallback alert
+                                         });
+                                   }
+                                   throw new Error(`HTTP error! status: ${response.status}`);
+                              }
+                              return response.json();
+                         })
+                         .then(data => {
+                              // Update the UI with the new average rating
+                              if (data.status === 'success') {
+                                   const newAverage = data.average_rating;
+                                   const newTotal = data.total_ratings;
+
+                                   productRatingDiv.dataset.averageRating = newAverage; // Update data attribute
+                                   productRatingDiv.dataset.totalRatings = newTotal; // Update data attribute
+
+                                   // Visually update the stars based on the new average
+                                   stars.forEach(s => {
+                                        const starRating = parseInt(s.dataset.rating);
+                                        const icon = s.querySelector('i');
+                                        icon.classList.remove('fas', 'far', 'fa-star', 'fa-star-half-alt', 'rated'); // Clean existing classes
+
+                                        if (newAverage >= starRating) {
+                                             icon.classList.add('fas', 'fa-star', 'rated'); // Filled star
+                                        } else if (newAverage >= starRating - 0.5) { // Check for half stars
+                                             icon.classList.add('fas', 'fa-star-half-alt', 'rated'); // Half star
+                                        } else {
+                                             icon.classList.add('far', 'fa-star'); // Empty star
+                                        }
+                                   });
+                                   // Update the rating text
+                                   if (ratingTextSpan) {
+                                        ratingTextSpan.textContent = `(${newAverage.toFixed(1)}/5, ${newTotal} rating${newTotal !== 1 ? 's' : ''})`; // Update text and pluralize
+                                   }
+                                   console.log('Rating submitted:', data);
+                                    // Optional: Show a success message to the user
+                                    // alert(data.message);
+                                } else {
+                                   // Handle backend-reported errors
+                                   alert(data.message || 'Error submitting rating.');
+                                }
+                         })
+                         .catch(error => {
+                              console.error('Fetch error during rating submission:', error);
+                              // alert('An error occurred while submitting your rating.'); // General error message
+                         });
+                    {% else %}
+                         // User is not authenticated, show alert and prevent fetch
+                         alert('Please log in to rate this product.');
+                         return; // Stop the function here
+                    {% endif %}
+                });
+            });
+
+            // Optional: Add hover effect to stars for visual feedback before clicking
+            // Store initial state on the rating container
+            productRatingDiv.dataset.displayAverage = productRatingDiv.dataset.averageRating; // Use a separate attribute for display
+            productRatingDiv.dataset.totalRatings = productRatingDiv.dataset.totalRatings || 0; // Initialize totalRatings data attribute
+
+
+            stars.forEach(star => {
+                 star.addEventListener('mouseover', function() {
+                      const hoverRating = parseInt(this.dataset.rating);
+                      stars.forEach(s => {
+                           const starRating = parseInt(s.dataset.rating);
+                           const icon = s.querySelector('i');
+                           // Reset to empty first, then fill up to hover rating
+                           icon.classList.remove('fas', 'fa-star', 'fa-star-half-alt', 'rated');
+                           icon.classList.add('far', 'fa-star');
+
+                           if (starRating <= hoverRating) {
+                                icon.classList.remove('far');
+                               icon.classList.add('fas', 'fa-star', 'rated');
+                           }
+                      });
+                       // Update the rating text on hover to show the hovered rating value
+                       if (ratingTextSpan) {
+                           ratingTextSpan.textContent = `(${hoverRating}.0/5)`; // Show hovered rating
+                       }
+                 });
+                 star.addEventListener('mouseout', function() {
+                      // Revert to the actual product average rating when hovering stops
+                      const currentAverage = parseFloat(productRatingDiv.dataset.averageRating || 0); // Get current average from data attribute
+                      const currentTotal = parseInt(productRatingDiv.dataset.totalRatings || 0); // Get current total from data attribute
+
+
+                       stars.forEach(s => {
+                           const starRating = parseInt(s.dataset.rating);
+                           const icon = s.querySelector('i');
+                           icon.classList.remove('fas', 'far', 'fa-star', 'fa-star-half-alt', 'rated'); // Clean classes
+
+                            if (currentAverage >= starRating) {
+                                icon.classList.add('fas', 'fa-star', 'rated'); // Filled star
+                            } else if (currentAverage >= starRating - 0.5) {
+                                icon.classList.add('fas', 'fa-star-half-alt', 'rated'); // Half star
+                            } else {
+                                icon.classList.add('far', 'fa-star'); // Empty star
+                            }
+                       });
+                       // Revert the rating text to the actual average and total
+                       if (ratingTextSpan) {
+                           if (currentTotal > 0) {
+                                ratingTextSpan.textContent = `(${currentAverage.toFixed(1)}/5, ${currentTotal} rating${currentTotal !== 1 ? 's' : ''})`;
+                           } else {
+                                ratingTextSpan.textContent = `No ratings yet.`;
+                           }
+                       }
+                       productRatingDiv.dataset.displayAverage = currentAverage; // Update the data attribute for display average on mouseout
+                 });
+            });
+
+            // Initial star display on page load based on initial average rating
+            const initialAverage = parseFloat(productRatingDiv.dataset.averageRating || 0);
+            const initialTotal = parseInt(productRatingDiv.dataset.totalRatings || 0); // Initialize totalRatings data attribute
+            productRatingDiv.dataset.totalRatings = initialTotal; // Set the data attribute initially
+
+            stars.forEach(s => {
+                 const starRating = parseInt(s.dataset.rating);
+                 const icon = s.querySelector('i');
+                 icon.classList.remove('fas', 'far', 'fa-star', 'fa-star-half-alt', 'rated');
+
+                  if (initialAverage >= starRating) {
+                      icon.classList.add('fas', 'fa-star', 'rated');
+                  } else if (initialAverage >= starRating - 0.5) {
+                      icon.classList.add('fas', 'fa-star-half-alt', 'rated');
+                  } else {
+                      icon.classList.add('far', 'fa-star');
+                  }
+            });
+            // Initialize the rating text on page load
+             if (ratingTextSpan) {
+                 if (initialTotal > 0) {
+                      ratingTextSpan.textContent = `(${initialAverage.toFixed(1)}/5, ${initialTotal} rating${initialTotal !== 1 ? 's' : ''})`;
+                 } else {
+                      ratingTextSpan.textContent = `No ratings yet.`;
+                 }
+             }
+        }
+
+
+        // --- Favorites Functionality ---
+        const favoriteButton = document.querySelector('.favorite-button');
+        if (favoriteButton) {
+            const productId = favoriteButton.dataset.productId;
+            // Use the Django template tag to get the correct URL for toggling favorites
+            {% comment %} const favoriteUrl = "{% url 'main:toggle_favorite' product.id %}"; {% endcomment %}
+            favoriteButton.addEventListener('click', function() {
+                 // Check if user is logged in before attempting to favorite (redundant with backend @login_required, but good UX)
+                 {% if request.user.is_authenticated %}
+                     // User is authenticated, proceed with fetch
+
+                     fetch(favoriteUrl, {
+                          method: 'POST',
+                          headers: {
+                              'X-CSRFToken': csrftoken,
+                              'Content-Type': 'application/json' // Specify content type even if body is empty
+                          },
+                          // No body needed for a simple toggle based on URL product ID
+                      })
+                     .then(response => {
+                          if (!response.ok) {
+                               // Handle non-200 responses (e.g., 403 Forbidden if not logged in, 400 Bad Request)
+                               if (response.status === 403) { // Forbidden (likely not logged in, despite template check)
+                                    alert('Please log in to favorite this product.');
+                               } else {
+                                    response.json().then(data => {
+                                         alert(data.message || 'Error toggling favorite status.');
+                                     }).catch(() => {
+                                         alert('Error toggling favorite status.');
+                                     });
+                               }
+                               throw new Error(`HTTP error! status: ${response.status}`);
+                          }
+                          return response.json(); // Parse the JSON response from the backend
+                     })
+                     .then(data => {
+                          // Update the button icon based on the new status from the backend
+                           if (data.status === 'success') {
+                               const icon = favoriteButton.querySelector('i');
+                               icon.classList.remove('fas', 'far', 'fa-heart'); // Clean existing classes
+
+                               if (data.is_favorited) {
+                                    icon.classList.add('fas', 'fa-heart'); // Change to filled heart
+                                    favoriteButton.dataset.isFavorited = 'true'; // Update data attribute
+                                    console.log('Product favorited.');
+                                    // Optional: Show a success message
+                                    // alert(data.message);
+                               } else {
+                                    icon.classList.add('far', 'fa-heart'); // Change to outline heart
+                                    favoriteButton.dataset.isFavorited = 'false'; // Update data attribute
+                                    console.log('Product unfavorited.');
+                                    // Optional: Show a success message
+                                    // alert(data.message);
+                                }
+                                // Ensure the icon is orange (add/confirm CSS rule for .fas.fa-heart in ProductPageStyle.css if needed)
+                                // The color is likely handled by the .favorite-button or parent color style
+                                // .favorite-button { color: var(--orange-highlight); } is already in the CSS.
+                          } else {
+                               // Handle backend-reported errors
+                               alert(data.message || 'Error toggling favorite status.');
+                          }
+                     })
+                     .catch(error => {
+                          console.error('Fetch error during favorite toggle:', error);
+                          // alert('An error occurred while toggling favorite status.'); // General error message
+                     });
+                 {% else %}
+                      // User is not authenticated, show alert and prevent fetch
+                      alert('Please log in to favorite this product.');
+                      return; // Stop the function here
+                 {% endif %}
+            });
+        }
+
+    </script>
+
+    {# Footer is outside the .product-detail-container based on screenshot #}
+
+</body>
+</html>
+{% endblock %}

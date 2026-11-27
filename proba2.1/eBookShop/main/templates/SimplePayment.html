@@ -1,0 +1,273 @@
+{# main/templates/main/SimplePayment.html #}
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Complete Purchase</title>
+    {# Link to the PaymentStyles.css file using Django's static tag #}
+    <link rel="stylesheet" href="{% static 'PaymentStyles.css' %}">
+    {# Link to general styles (if used on this page) - Uncomment if needed #}
+    {# <link rel="stylesheet" href="{% static 'main/css/styles.css' %}"> #}
+</head>
+<body>
+
+    {# Loading Screen HTML #}
+    <div id="loadingScreen" class="loading-screen">
+        <div class="loading-content">
+            <p>Processing Order...</p>
+            {# Spinner HTML #}
+            <div class="spinner"></div>
+            {# You could add a spinner image here instead if you have one #}
+            {# <img src="{% static 'main/images/spinner.gif' %}" alt="Loading..."> #}
+        </div>
+    </div>
+
+    <div class="form-container">
+        <h2>Complete Your Purchase</h2>
+
+        {# Display product title and price here for confirmation #}
+        <div class="product-summary">
+            <p>Item: <strong>{{ product.title }}</strong></p>
+            <p>Price: <strong>{{ product.price|floatformat:2 }} лв.</strong></p>
+        </div>
+
+        {# Hidden input to pass product ID to the backend #}
+        {# IMPORTANT: Form action uses the namespaced URL tag #}
+        <form method="post" action="{% url 'process_order' %}" id="paymentForm"> {# Use namespaced URL here #}
+            {% csrf_token %}
+            <input type="hidden" name="product_id" value="{{ product.id }}">
+            {# Hidden input for the chosen format selected by the dropdown - name is 'file_format' #}
+            <input type="hidden" name="file_format" id="chosenFormatInput"> {# Corrected name to file_format #}
+
+            <fieldset>
+                <legend>Customer Information</legend>
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label for="fullName">Full Name:</label>
+                        <input type="text" id="fullName" name="full_name" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="email">Email:</label>
+                        <input type="email" id="email" name="email" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="phone">Phone Number:</label>
+                        <input type="tel" id="phone" name="phone_number">
+                    </div>
+                    <div class="form-group">
+                        <label for="country">Country:</label>
+                        <input type="text" id="country" name="country"> {# Or use a select dropdown #}
+                    </div>
+                </div>
+            </fieldset>
+
+            <fieldset>
+                 <legend>File Format</legend>
+                 <div class="form-group">
+                      <label for="fileFormat">Select Format:</label>
+                       <select id="fileFormat" name="file_format" required> {# Ensure name is 'file_format' #}
+                           <option value="">--Please choose an option--</option>
+                           {% if product.epub_file %}
+                               <option value="epub">EPUB</option>
+                           {% endif %}
+                           {% if product.pdf_file %}
+                               <option value="pdf">PDF</option>
+                            {% endif %}
+                           {# Add other formats if needed #}
+                      </select>
+                 </div>
+            </fieldset>
+
+             <fieldset>
+                 <legend>Special Instructions</legend>
+                 <div class="form-group">
+                     <label for="specialInstructions">Notes:</label>
+                     <textarea id="specialInstructions" name="special_instructions" rows="4"></textarea>
+                 </div>
+             </fieldset>
+
+
+            <fieldset>
+                <legend>Payment Information</legend>
+                <div class="form-group">
+                    <label for="paymentMethod">Select Payment Method:</label>
+                    <select id="paymentMethod" name="payment_method" required>
+                        <option value="">--Please choose a method--</option>
+                        <option value="creditCard">Credit Card</option>
+                        <option value="paypal">PayPal</option>
+                        <option value="bankTransfer">Bank Transfer</option>
+                    </select>
+                </div>
+
+                {# Conditional Payment Details Sections (Initially Hidden) #}
+                <div id="creditCardDetails" class="payment-details">
+                    <h4>Credit Card Details</h4>
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label for="cardNumber">Card Number:</label>
+                            <input type="text" id="cardNumber" name="card_number" pattern="\d{13,19}" title="Credit card number (13-19 digits)">
+                        </div>
+                        <div class="form-group">
+                            <label for="expiryDate">Expiry Date (MM/YY):</label>
+                            <input type="text" id="expiryDate" name="expiry_date" placeholder="MM/YY" pattern="(0[1-9]|1[0-2])\/?([0-9]{2})" title="Expiry date in MM/YY format">
+                        </div>
+                        <div class="form-group">
+                            <label for="cvv">CVV:</label>
+                            <input type="text" id="cvv" name="cvv" pattern="\d{3,4}" title="CVV (3 or 4 digits)">
+                        </div>
+                        {# Optional: Cardholder Name #}
+                        {# <div class="form-group">
+                             <label for="cardName">Cardholder Name:</label>
+                             <input type="text" id="cardName" name="card_name">
+                         </div> #}
+                    </div>
+                </div>
+
+                <div id="paypalDetails" class="payment-details">
+                    <h4>PayPal Details</h4>
+                    <div class="form-group">
+                        <label for="paypalUsername">PayPal Username:</label>
+                        <input type="text" id="paypalUsername" name="paypal_username"> {# Simple placeholder #}
+                    </div>
+                </div>
+
+                <div id="bankTransferDetails" class="payment-details">
+                    <h4>Bank Transfer Details</h4>
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label for="bankName">Bank Name:</label>
+                            <input type="text" id="bankName" name="bank_name">
+                        </div>
+                        <div class="form-group">
+                            <label for="accountHolder">Account Holder Name:</label>
+                            <input type="text" id="accountHolder" name="account_holder">
+                        </div>
+                        <div class="form-group">
+                            <label for="accountNumber">Account Number:</label>
+                            <input type="text" id="accountNumber" name="account_number">
+                        </div>
+                        <div class="form-group">
+                            <label for="iban">IBAN:</label>
+                            <input type="text" id="iban" name="iban">
+                        </div>
+                        <div class="form-group">
+                            <label for="swiftBic">SWIFT/BIC:</label>
+                            <input type="text" id="swiftBic" name="swift_bic">
+                        </div>
+                    </div>
+                </div>
+            </fieldset>
+
+            <button type="submit">Place Order</button>
+        </form>
+
+        {# Success Message (Initially Hidden) - Note: This success message is more suitable for a redirect success page #}
+        {# <div id="orderConfirmation" class="confirmation" style="display:none;"> #}
+        {#    <p>Thank you! Your order has been placed successfully.</p> #}
+        {# </div> #}
+    </div>
+
+    <script>
+        // JavaScript to show/hide payment method details and handle format selection
+
+        const paymentMethodSelect = document.getElementById('paymentMethod');
+        const creditCardDetails = document.getElementById('creditCardDetails');
+        const paypalDetails = document.getElementById('paypalDetails');
+        const bankTransferDetails = document.getElementById('bankTransferDetails');
+        const fileFormatSelect = document.getElementById('fileFormat');
+        const chosenFormatInput = document.getElementById('chosenFormatInput'); // Hidden input for chosen format
+        const paymentForm = document.getElementById('paymentForm');
+        const loadingScreen = document.getElementById('loadingScreen');
+
+        // Function to update required attributes based on selected payment method
+        function updateRequiredAttributes() {
+            // Remove required from all inputs in details sections first
+            creditCardDetails.querySelectorAll('input').forEach(input => input.removeAttribute('required'));
+            paypalDetails.querySelectorAll('input').forEach(input => input.removeAttribute('required'));
+            bankTransferDetails.querySelectorAll('input').forEach(input => input.removeAttribute('required'));
+
+            const selectedMethod = paymentMethodSelect.value;
+            if (selectedMethod === 'creditCard') {
+                // Add required to relevant credit card inputs
+                const cardNumberInput = creditCardDetails.querySelector('#cardNumber');
+                if (cardNumberInput) cardNumberInput.setAttribute('required', true);
+                const expiryDateInput = creditCardDetails.querySelector('#expiryDate');
+                if (expiryDateInput) expiryDateInput.setAttribute('required', true);
+                const cvvInput = creditCardDetails.querySelector('#cvv');
+                if (cvvInput) cvvInput.setAttribute('required', true);
+            } else if (selectedMethod === 'paypal') {
+                 // Add required to PayPal username
+                 const paypalInput = paypalDetails.querySelector('#paypalUsername');
+                 if (paypalInput) paypalInput.setAttribute('required', true);
+            } else if (selectedMethod === 'bankTransfer') {
+                 // Add required to relevant bank transfer inputs
+                 const bankNameInput = bankTransferDetails.querySelector('#bankName');
+                 if (bankNameInput) bankNameInput.setAttribute('required', true);
+                 const accountHolderInput = bankTransferDetails.querySelector('#accountHolder');
+                 if (accountHolderInput) accountHolderInput.setAttribute('required', true);
+                 const accountNumberInput = bankTransferDetails.querySelector('#accountNumber');
+                 if (accountNumberInput) accountNumberInput.setAttribute('required', true);
+                 // IBAN/SWIFT might be conditional, but adding required for now
+                 const ibanInput = bankTransferDetails.querySelector('#iban');
+                 if (ibanInput) ibanInput.setAttribute('required', true);
+                 const swiftBicInput = bankTransferDetails.querySelector('#swiftBic');
+                 if (swiftBicInput) swiftBicInput.setAttribute('required', true);
+            }
+        }
+
+        // Event listener for payment method change
+        paymentMethodSelect.addEventListener('change', function() {
+            // Hide all details sections
+            creditCardDetails.style.display = 'none';
+            paypalDetails.style.display = 'none';
+            bankTransferDetails.style.display = 'none';
+
+            // Show the selected details section
+            const selectedMethod = this.value;
+            if (selectedMethod === 'creditCard') {
+                creditCardDetails.style.display = 'block';
+            } else if (selectedMethod === 'paypal') {
+                paypalDetails.style.display = 'block';
+            } else if (selectedMethod === 'bankTransfer') {
+                bankTransferDetails.style.display = 'block';
+            }
+
+            // Update required attributes based on the newly selected method
+            updateRequiredAttributes();
+        });
+        // Call updateRequiredAttributes initially to set required for the default selected method (if any)
+        updateRequiredAttributes();
+        // Event listener for file format selection
+        fileFormatSelect.addEventListener('change', function() {
+            // Update the hidden input with the selected format value
+            chosenFormatInput.value = this.value;
+            console.log('Selected format:', chosenFormatInput.value); // For debugging
+        });
+        // Set the chosenFormatInput value based on the initial selection (if any)
+        chosenFormatInput.value = fileFormatSelect.value;
+        console.log('Initial format:', chosenFormatInput.value); // For debugging
+
+        // Optional: Show loading screen on form submission
+        paymentForm.addEventListener('submit', function() {
+            // Basic form validation before showing loading screen
+            if (paymentForm.checkValidity()) {
+                 loadingScreen.style.display = 'flex'; // Show loading screen
+            }
+            // The browser's default form submission will handle the actual request
+        });
+        // Hide loading screen if the page is loaded with confirmation (e.g., redirect after processing)
+        // This is a basic example and might need refinement based on your backend redirect logic
+        window.addEventListener('load', function() {
+             const orderConfirmation = document.getElementById('orderConfirmation');
+             // This part might need adjustment if you're redirecting to a separate success page
+             // and not showing the confirmation div on the payment page itself.
+             // If orderConfirmation display is block on load, hide loading screen
+             if (orderConfirmation && getComputedStyle(orderConfirmation).display !== 'none') {
+                  loadingScreen.style.display = 'none';
+             }
+        });
+    </script>
+</body>
+</html>

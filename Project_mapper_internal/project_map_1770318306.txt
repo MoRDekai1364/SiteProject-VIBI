@@ -1,0 +1,15 @@
+Project Map Generated: 2026-02-05 21:05:06.279876
+Root: E:\Programming\Group_projects\WebSiteProject-VIBI--proba2.1--main\Project_mapper_internal
+
+LEGEND & ICONS:
+📁 Folder  | 💻 Code   | 📝 Text
+🖼️ Image   | 🎵 Audio  | 🎬 Video
+📦 Archive | ⚙️ Exec   | 📄 Doc/File
+---------------------------------------------------
+Report Mode: TREE
+============================================================
+    |-- 📄 checksum.dat (21.00 B)
+    |-- ⚙️ launch.bat (153.00 B)
+    |-- 📝 project_map_1770318306.txt (0.00 B)
+    |-- 💻 project_mapper.py (12.15 KB)
+    |-- ⚙️ start_mapper.bat (1.47 KB)
